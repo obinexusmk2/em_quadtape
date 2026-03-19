@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuRDTIC EM Tape Runtime — OBINexus</title>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --bg2: #151820;
+    --bg3: #1c2029;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e2e4e9;
+    --text2: #8a8f9e;
+    --text3: #555b6e;
+    --blue: #378ADD;
+    --blue-dim: rgba(55,138,221,0.18);
+    --coral: #D85A30;
+    --coral-dim: rgba(216,90,48,0.18);
+    --teal: #1D9E75;
+    --teal-dim: rgba(29,158,117,0.18);
+    --amber: #EF9F27;
+    --amber-dim: rgba(239,159,39,0.18);
+    --green: #639922;
+    --green-dim: rgba(99,153,34,0.18);
+    --font: 'IBM Plex Mono', 'Courier New', monospace;
+    --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  header {
+    padding: 20px 28px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+  }
+
+  .hlogo {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-family: var(--font);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: 0.04em;
+  }
+
+  .htag {
+    font-size: 10px;
+    color: var(--teal);
+    border: 1px solid var(--teal);
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+    margin-left: auto;
+  }
+
+  .container {
+    padding: 20px 28px 40px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 8px 16px;
+    cursor: pointer;
+    border: none;
+    background: none;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+
+  .tab:hover { color: var(--text2); }
+  .tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .section-label {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    border-left: 2px solid var(--teal);
+    padding-left: 8px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .tag {
+    font-size: 11px;
+    color: var(--text3);
+    min-width: 90px;
+    letter-spacing: 0.04em;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 2px;
+    background: var(--border2);
+    border-radius: 1px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--teal);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+
+  .val {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    min-width: 42px;
+    text-align: right;
+    font-family: var(--font);
+  }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px; }
+
+  .metric {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+  }
+
+  .metric .mlabel {
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .metric .mval {
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+    font-family: var(--font);
+  }
+
+  .cell {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+
+  .cell:hover { border-color: var(--border2); background: var(--bg3); }
+  .cell .addr { font-size: 9px; color: var(--text3); margin-bottom: 3px; }
+  .cell .cval { font-size: 12px; font-weight: 500; color: var(--text); }
+
+  .cell.active-cell { background: var(--blue-dim); border-color: var(--blue); }
+  .cell.active-cell .cval { color: var(--blue); }
+  .cell.probed { background: var(--teal-dim); border-color: var(--teal); }
+  .cell.probed .cval { color: var(--teal); }
+  .cell.hot { background: var(--amber-dim); border-color: var(--amber); }
+  .cell.hot .cval { color: var(--amber); }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-family: var(--font);
+    letter-spacing: 0.04em;
+  }
+
+  .badge.n { background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue); }
+  .badge.s { background: var(--coral-dim); color: var(--coral); border: 1px solid var(--coral); }
+
+  .btn {
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 6px 14px;
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    background: none;
+    color: var(--text2);
+    cursor: pointer;
+    letter-spacing: 0.04em;
+    transition: all 0.12s;
+  }
+
+  .btn:hover { border-color: var(--teal); color: var(--teal); background: var(--teal-dim); }
+  .btn:active { transform: scale(0.97); }
+
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+
+  .chart-wrap { position: relative; height: 200px; margin-bottom: 16px; }
+
+  .status-line {
+    font-size: 11px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin-top: 10px;
+    letter-spacing: 0.03em;
+  }
+
+  .status-ok { background: var(--teal-dim); color: var(--teal); border: 1px solid var(--teal); }
+  .status-err { background: var(--coral-dim); color: var(--coral); border: 1px solid var(--coral); }
+
+  .wlegend {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+
+  .wleg-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .wleg-line {
+    width: 20px;
+    height: 2px;
+    border-radius: 1px;
+  }
+
+  .qlog {
+    font-size: 11px;
+    color: var(--text3);
+    min-height: 20px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: var(--bg2);
+    border-radius: 4px;
+    border-left: 2px solid var(--teal);
+  }
+
+  .pgrid-row { display: flex; gap: 4px; margin-bottom: 4px; }
+
+  .pole-cell {
+    min-width: 56px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 4px;
+    text-align: center;
+  }
+
+  .pole-addr { font-size: 9px; color: var(--text3); margin-bottom: 3px; }
+
+  footer {
+    padding: 16px 28px;
+    border-top: 1px solid var(--border);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="hlogo">OBINexus</span>
+  <h1>QuRDTIC — Electromagnetic Tape Runtime</h1>
+  <span class="htag">MVP · lib.am · 19 Mar 2026</span>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab(0)">01 · Harmonic slices</button>
+    <button class="tab" onclick="switchTab(1)">02 · Waveform bijection</button>
+    <button class="tab" onclick="switchTab(2)">03 · Pole repulsion</button>
+    <button class="tab" onclick="switchTab(3)">04 · Quad probe</button>
+  </div>
+
+  <!-- PANEL 0: HARMONIC -->
+  <div class="panel active" id="p0">
+    <div class="section-label">Harmonic divisor — parallel σ-memory time-slice allocator</div>
+    <div class="row">
+      <span class="tag">FPS target</span>
+      <input type="range" min="1" max="120" value="60" id="fps" oninput="updateH()">
+      <span class="val" id="fps-v">60</span>
+    </div>
+    <div class="row">
+      <span class="tag">Block depth</span>
+      <input type="range" min="1" max="8" value="6" id="depth" oninput="updateH()">
+      <span class="val" id="depth-v">6</span>
+    </div>
+    <div class="grid4" id="hgrid"></div>
+    <div class="chart-wrap"><canvas id="hchart"></canvas></div>
+    <div class="grid2" id="hmetrics"></div>
+  </div>
+
+  <!-- PANEL 1: BIJECTION -->
+  <div class="panel" id="p1">
+    <div class="section-label">D ↔ S bijection via Ω — electric ↔ magnetic state isomorphism</div>
+    <div class="wlegend">
+      <div class="wleg-item"><div class="wleg-line" style="background:#378ADD"></div>Digital D (square)</div>
+      <div class="wleg-item"><div class="wleg-line" style="background:#D85A30"></div>Magnetic S (sine)</div>
+      <div class="wleg-item"><div class="wleg-line" style="background:#1D9E75;border-top:1px dashed #1D9E75;height:0"></div>EM Ω (composite)</div>
+    </div>
+    <div class="row">
+      <span class="tag">Frequency Ω</span>
+      <input type="range" min="0.5" max="8" step="0.1" value="2" id="freq" oninput="updateW()">
+      <span class="val" id="freq-v">2.0</span>
+    </div>
+    <div class="row">
+      <span class="tag">Phase shift ψ</span>
+      <input type="range" min="0" max="6.28" step="0.05" value="1.57" id="phase" oninput="updateW()">
+      <span class="val" id="phase-v">1.57</span>
+    </div>
+    <div class="row">
+      <span class="tag">Evolution U</span>
+      <input type="range" min="0.1" max="3" step="0.05" value="1" id="evol" oninput="updateW()">
+      <span class="val" id="evol-v">1.00</span>
+    </div>
+    <div class="chart-wrap" style="height:220px"><canvas id="wchart"></canvas></div>
+    <div class="grid2" id="wmetrics"></div>
+    <div id="bij-status"></div>
+  </div>
+
+  <!-- PANEL 2: POLES -->
+  <div class="panel" id="p2">
+    <div class="section-label">North/South pole matrix — repulsion = disjunction · attraction = conjunction</div>
+    <div class="row">
+      <span class="tag">Rows</span>
+      <input type="range" min="2" max="10" value="5" id="pr" oninput="updateP()">
+      <span class="val" id="pr-v">5</span>
+    </div>
+    <div class="row">
+      <span class="tag">Columns</span>
+      <input type="range" min="2" max="8" value="4" id="pc" oninput="updateP()">
+      <span class="val" id="pc-v">4</span>
+    </div>
+    <div class="row">
+      <span class="tag">Orientation θ°</span>
+      <input type="range" min="0" max="360" value="45" id="pang" oninput="updateP()">
+      <span class="val" id="pang-v">45°</span>
+    </div>
+    <div id="pgrid" style="margin-bottom:14px;overflow-x:auto"></div>
+    <div class="grid2" id="pmetrics"></div>
+    <div class="qlog" id="pole-legend"></div>
+  </div>
+
+  <!-- PANEL 3: QUAD PROBE -->
+  <div class="panel" id="p3">
+    <div class="section-label">4×4 quadratic probe — EM address space · pipe shift operators</div>
+    <div class="row">
+      <span class="tag">Block size</span>
+      <input type="range" min="2" max="8" value="4" id="bs" oninput="updateQ()">
+      <span class="val" id="bs-v">4</span>
+    </div>
+    <div class="row">
+      <span class="tag">Probe depth</span>
+      <input type="range" min="1" max="4" value="2" id="pd" oninput="updateQ()">
+      <span class="val" id="pd-v">2</span>
+    </div>
+    <div class="btns">
+      <button class="btn" onclick="probeLeft()">|&lt;&lt; left shift</button>
+      <button class="btn" onclick="probeRight()">&gt;&gt;| right shift</button>
+      <button class="btn" onclick="resetQ()">reset</button>
+    </div>
+    <div id="qgrid" style="margin-bottom:14px;overflow-x:auto"></div>
+    <div class="grid2" id="qmetrics"></div>
+    <div class="qlog" id="q-log">select a cell, then apply shift operators</div>
+  </div>
+</div>
+
+<footer>
+  <span>OBINexus Computing · Constitutional Computing Framework</span>
+  <span>lib.am · QuRDTIC EM Tape · Spec v0.1</span>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let hChart, wChart;
+let qActive = -1;
+let qState = { probed: [] };
+
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t,j) => t.classList.toggle('active', j===i));
+  document.querySelectorAll('.panel').forEach((p,j) => p.classList.toggle('active', j===i));
+  if(i===0) { if(!hChart) initHChart(); updateH(); }
+  if(i===1) { if(!wChart) initWChart(); updateW(); }
+  if(i===2) updateP();
+  if(i===3) updateQ();
+}
+
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){let t=b;b=a%b;a=t;}return a;}
+
+/* ---- HARMONIC ---- */
+function initHChart() {
+  const ctx = document.getElementById('hchart').getContext('2d');
+  hChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'σ-memory per slice',
+        data: [],
+        backgroundColor: 'rgba(29,158,117,0.35)',
+        borderColor: '#1D9E75',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, ticks: { color: '#555b6e', font: { family: 'IBM Plex Mono' } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        x: { ticks: { color: '#555b6e', font: { family: 'IBM Plex Mono' } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function updateH() {
+  const fps = +document.getElementById('fps').value;
+  const depth = +document.getElementById('depth').value;
+  document.getElementById('fps-v').textContent = fps;
+  document.getElementById('depth-v').textContent = depth;
+
+  const labels=[], vals=[], cells=[];
+  let total = 0;
+  for(let i=1; i<=depth; i++) {
+    const denom = Math.pow(2,i);
+    const frac = fps/denom;
+    labels.push('1/'+denom);
+    vals.push(+frac.toFixed(2));
+    total += frac;
+    cells.push({ label:'1/'+denom, val: frac.toFixed(2), gcd: gcd(fps, denom) });
+  }
+
+  document.getElementById('hgrid').innerHTML = cells.map(c =>
+    `<div class="cell"><div class="addr">${c.label}</div><div class="cval">${c.val}</div><div class="addr">GCD ${c.gcd}</div></div>`
+  ).join('');
+
+  if(hChart) {
+    hChart.data.labels = labels;
+    hChart.data.datasets[0].data = vals;
+    hChart.update('none');
+  }
+
+  document.getElementById('hmetrics').innerHTML = `
+    <div class="metric"><div class="mlabel">Total σ accumulated</div><div class="mval">${total.toFixed(2)}</div></div>
+    <div class="metric"><div class="mlabel">GCD(fps, depth)</div><div class="mval">${gcd(fps,depth)}</div></div>`;
+}
+
+/* ---- WAVEFORM BIJECTION ---- */
+function initWChart() {
+  const ctx = document.getElementById('wchart').getContext('2d');
+  wChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label:'D', data:[], borderColor:'#378ADD', borderWidth:1.5, tension:0, pointRadius:0, stepped:true },
+        { label:'S', data:[], borderColor:'#D85A30', borderWidth:1.5, tension:0.4, pointRadius:0 },
+        { label:'Ω', data:[], borderColor:'#1D9E75', borderWidth:1.5, tension:0.3, pointRadius:0, borderDash:[4,2] }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { display: false },
+        y: {
+          min: -2.2, max: 2.2,
+          ticks: { color:'#555b6e', font:{ family:'IBM Plex Mono' } },
+          grid: { color:'rgba(255,255,255,0.05)' }
+        }
+      }
+    }
+  });
+}
+
+function updateW() {
+  const freq = +document.getElementById('freq').value;
+  const phase = +document.getElementById('phase').value;
+  const evol = +document.getElementById('evol').value;
+  document.getElementById('freq-v').textContent = freq.toFixed(1);
+  document.getElementById('phase-v').textContent = phase.toFixed(2);
+  document.getElementById('evol-v').textContent = evol.toFixed(2);
+
+  const N=200, labels=[], dD=[], dS=[], dEM=[];
+  for(let i=0; i<N; i++) {
+    const t = i/N*4*Math.PI;
+    labels.push(i);
+    const sq = Math.sin(freq*t+phase) >= 0 ? 1 : -1;
+    const sn = Math.sin(freq*t+phase)*evol;
+    const em = (sq + sn*0.7)/1.5;
+    dD.push(sq); dS.push(+sn.toFixed(3)); dEM.push(+em.toFixed(3));
+  }
+
+  if(wChart) {
+    wChart.data.labels = labels;
+    wChart.data.datasets[0].data = dD;
+    wChart.data.datasets[1].data = dS;
+    wChart.data.datasets[2].data = dEM;
+    wChart.update('none');
+  }
+
+  const cx_sq = dD.filter((v,i)=>i>0&&dD[i-1]!==v).length;
+  const cx_sn = dS.filter((v,i)=>i>0&&Math.sign(dS[i-1])!==Math.sign(v)).length;
+  const bij = Math.abs(cx_sq-cx_sn) <= 2;
+
+  document.getElementById('wmetrics').innerHTML = `
+    <div class="metric"><div class="mlabel">Zero crossings D</div><div class="mval">${cx_sq}</div></div>
+    <div class="metric"><div class="mlabel">Zero crossings S</div><div class="mval">${cx_sn}</div></div>`;
+
+  const el = document.getElementById('bij-status');
+  el.className = 'status-line ' + (bij ? 'status-ok' : 'status-err');
+  el.textContent = bij
+    ? '✓  bijection holds — D and S are isomorphic via Ω'
+    : '✗  bijection broken — phase mismatch exceeds tolerance';
+}
+
+/* ---- POLE MATRIX ---- */
+function updateP() {
+  const rows = +document.getElementById('pr').value;
+  const cols = +document.getElementById('pc').value;
+  const ang = +document.getElementById('pang').value;
+  document.getElementById('pr-v').textContent = rows;
+  document.getElementById('pc-v').textContent = cols;
+  document.getElementById('pang-v').textContent = ang+'°';
+
+  const ang_r = ang*Math.PI/180;
+  let attract=0, repel=0, html='';
+
+  for(let r=0; r<rows; r++) {
+    html += '<div class="pgrid-row">';
+    for(let c=0; c<cols; c++) {
+      const proj = r*Math.cos(ang_r)+c*Math.sin(ang_r);
+      const pole = proj >= 0 ? 'N' : 'S';
+      const prevPole = c>0 ? (((r*Math.cos(ang_r)+(c-1)*Math.sin(ang_r))>=0?'N':'S')) : '';
+      if(prevPole && prevPole===pole) repel++; else if(prevPole) attract++;
+      html += `<div class="pole-cell"><div class="pole-addr">[${r},${c}]</div><span class="badge ${pole.toLowerCase()}">${pole}</span></div>`;
+    }
+    html += '</div>';
+  }
+
+  document.getElementById('pgrid').innerHTML = html;
+  document.getElementById('pmetrics').innerHTML = `
+    <div class="metric"><div class="mlabel">Repulsions N↑+N↑</div><div class="mval">${repel}</div></div>
+    <div class="metric"><div class="mlabel">Attractions N↑+S↓</div><div class="mval">${attract}</div></div>`;
+  document.getElementById('pole-legend').textContent =
+    'θ=' + ang + '° → pole assigned by dot-product projection. repulsion = XOR gate. attraction = AND gate.';
+}
+
+/* ---- QUADRATIC PROBE ---- */
+function updateQ() {
+  const bs = +document.getElementById('bs').value;
+  const pd = +document.getElementById('pd').value;
+  document.getElementById('bs-v').textContent = bs;
+  document.getElementById('pd-v').textContent = pd;
+
+  const total = bs*bs;
+  let html = '<div style="display:inline-grid;grid-template-columns:repeat('+bs+',64px);gap:4px">';
+  for(let i=0; i<total; i++) {
+    const r=Math.floor(i/bs), c=i%bs;
+    const addr = '0x'+((r*16+c)).toString(16).toUpperCase().padStart(2,'0');
+    const isActive = i===qActive;
+    const isProbed = qState.probed && qState.probed.includes(i);
+    html += `<div class="cell ${isActive?'active-cell':''} ${isProbed?'probed':''}" onclick="selectCell(${i})">
+      <div class="addr">${addr}</div>
+      <div class="cval">[${r},${c}]</div>
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('qgrid').innerHTML = html;
+
+  const growth = Array.from({length:pd},(_,i)=>Math.pow(bs,i+1));
+  document.getElementById('qmetrics').innerHTML = `
+    <div class="metric"><div class="mlabel">Address space</div><div class="mval">${total} cells</div></div>
+    <div class="metric"><div class="mlabel">Quad growth (depth ${pd})</div><div class="mval">${growth.join(' → ')}</div></div>`;
+}
+
+function selectCell(i) {
+  qActive = i;
+  qState.probed = [];
+  const bs = +document.getElementById('bs').value;
+  const r=Math.floor(i/bs), c=i%bs;
+  const addr = '0x'+((r*16+c)).toString(16).toUpperCase().padStart(2,'0');
+  document.getElementById('q-log').textContent = 'selected ['+r+','+c+'] = '+addr+' — apply shift to accumulate';
+  updateQ();
+}
+
+function probeLeft() {
+  if(qActive<0) return;
+  const bs = +document.getElementById('bs').value;
+  const r=Math.floor(qActive/bs), c=qActive%bs;
+  const newC = Math.max(0,c-1);
+  const probed = [];
+  for(let i=newC; i<=c; i++) probed.push(r*bs+i);
+  qState.probed = probed;
+  document.getElementById('q-log').textContent = '|<< left shift: row '+r+', cols '+newC+'..'+c+' accumulated';
+  updateQ();
+}
+
+function probeRight() {
+  if(qActive<0) return;
+  const bs = +document.getElementById('bs').value;
+  const pd = +document.getElementById('pd').value;
+  const r=Math.floor(qActive/bs), c=qActive%bs;
+  const newC = Math.min(bs-1,c+pd);
+  const probed = [];
+  for(let i=c; i<=newC; i++) probed.push(r*bs+i);
+  qState.probed = probed;
+  document.getElementById('q-log').textContent = '>>| right shift: row '+r+', cols '+c+'..'+newC+' accumulated';
+  updateQ();
+}
+
+function resetQ() {
+  qActive = -1;
+  qState.probed = [];
+  document.getElementById('q-log').textContent = 'select a cell, then apply shift operators';
+  updateQ();
+}
+
+// Boot
+setTimeout(() => { initHChart(); updateH(); }, 80);
+</script>
+</body>
+</html>
