@@ -1,0 +1,350 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans,sans-serif)}
+.rt{padding:1rem 0;color:var(--color-text-primary)}
+.tabs{display:flex;gap:4px;margin-bottom:1.5rem;border-bottom:0.5px solid var(--color-border-tertiary);padding-bottom:0}
+.tab{font-size:13px;padding:6px 14px;cursor:pointer;border-radius:6px 6px 0 0;color:var(--color-text-secondary);background:none;border:none;border-bottom:2px solid transparent;transition:all .15s}
+.tab.active{color:var(--color-text-primary);border-bottom:2px solid var(--color-text-primary);font-weight:500}
+.panel{display:none}.panel.active{display:block}
+.label{font-size:12px;color:var(--color-text-secondary);margin-bottom:4px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.val{font-size:13px;font-weight:500;min-width:38px;text-align:right}
+input[type=range]{flex:1}
+.metric{background:var(--color-background-secondary);border-radius:8px;padding:.75rem 1rem;font-size:13px}
+.metric span{font-size:22px;font-weight:500;display:block;margin-top:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1rem}
+.cell{border:0.5px solid var(--color-border-tertiary);border-radius:6px;padding:8px;font-size:11px;text-align:center;cursor:pointer;transition:all .15s}
+.cell:hover{background:var(--color-background-secondary)}
+.cell.hot{background:#FAEEDA;color:#633806;border-color:#EF9F27}
+.cell.active-cell{background:#E6F1FB;color:#042C53;border-color:#378ADD}
+.cell.probed{background:#EAF3DE;color:#173404;border-color:#639922}
+.addr{font-size:10px;color:var(--color-text-tertiary)}
+.btn{font-size:12px;padding:5px 12px;border:0.5px solid var(--color-border-secondary);border-radius:6px;background:none;color:var(--color-text-primary);cursor:pointer;transition:all .15s}
+.btn:hover{background:var(--color-background-secondary)}
+.btn:active{transform:scale(0.98)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:4px;margin:0 4px 4px 0}
+.badge.n{background:#E6F1FB;color:#0C447C}
+.badge.s{background:#FCEBEB;color:#791F1F}
+.tag{font-size:11px;color:var(--color-text-secondary)}
+canvas{width:100%!important}
+</style>
+
+<div class="rt">
+<div class="tabs">
+  <button class="tab active" onclick="switchTab(0)">Harmonic slices</button>
+  <button class="tab" onclick="switchTab(1)">Waveform bijection</button>
+  <button class="tab" onclick="switchTab(2)">Pole repulsion</button>
+  <button class="tab" onclick="switchTab(3)">Quad probe</button>
+</div>
+
+<!-- PANEL 0: HARMONIC TIME-SLICE MODEL -->
+<div class="panel active" id="p0">
+  <div class="label">Harmonic divisor — parallel time-slice allocator</div>
+  <div class="row">
+    <span class="tag">FPS</span>
+    <input type="range" min="1" max="120" value="60" id="fps" oninput="updateH()">
+    <span class="val" id="fps-v">60</span>
+  </div>
+  <div class="row">
+    <span class="tag">Block depth</span>
+    <input type="range" min="1" max="8" value="6" id="depth" oninput="updateH()">
+    <span class="val" id="depth-v">6</span>
+  </div>
+  <div class="grid4" id="hgrid"></div>
+  <div style="position:relative;height:200px;margin-bottom:1rem">
+    <canvas id="hchart"></canvas>
+  </div>
+  <div class="grid2" id="hmetrics"></div>
+</div>
+
+<!-- PANEL 1: WAVEFORM BIJECTION -->
+<div class="panel" id="p1">
+  <div class="label">D↔S bijection via Ω — electric state ↔ magnetic state</div>
+  <div class="row">
+    <span class="tag">Frequency Ω</span>
+    <input type="range" min="0.5" max="8" step="0.1" value="2" id="freq" oninput="updateW()">
+    <span class="val" id="freq-v">2.0</span>
+  </div>
+  <div class="row">
+    <span class="tag">Phase shift ψ</span>
+    <input type="range" min="0" max="6.28" step="0.05" value="1.57" id="phase" oninput="updateW()">
+    <span class="val" id="phase-v">1.57</span>
+  </div>
+  <div class="row">
+    <span class="tag">Evolution U</span>
+    <input type="range" min="0.1" max="3" step="0.05" value="1" id="evol" oninput="updateW()">
+    <span class="val" id="evol-v">1.00</span>
+  </div>
+  <div style="position:relative;height:220px;margin-bottom:1rem">
+    <canvas id="wchart"></canvas>
+  </div>
+  <div class="grid2" id="wmetrics"></div>
+  <div style="margin-top:8px;font-size:12px;color:var(--color-text-secondary)" id="bij-status"></div>
+</div>
+
+<!-- PANEL 2: POLE REPULSION LOGIC -->
+<div class="panel" id="p2">
+  <div class="label">North/South pole matrix — repulsion = disjunction, attraction = conjunction</div>
+  <div class="row">
+    <span class="tag">Rows</span>
+    <input type="range" min="2" max="10" value="5" id="pr" oninput="updateP()">
+    <span class="val" id="pr-v">5</span>
+    <span class="tag">Cols</span>
+    <input type="range" min="2" max="8" value="4" id="pc" oninput="updateP()">
+    <span class="val" id="pc-v">4</span>
+  </div>
+  <div class="row">
+    <span class="tag">Orientation °</span>
+    <input type="range" min="0" max="360" value="45" id="pang" oninput="updateP()">
+    <span class="val" id="pang-v">45°</span>
+  </div>
+  <div id="pgrid" style="margin-bottom:1rem"></div>
+  <div class="grid2" id="pmetrics"></div>
+  <div style="font-size:12px;color:var(--color-text-secondary);margin-top:6px" id="pole-legend"></div>
+</div>
+
+<!-- PANEL 3: QUADRATIC PROBE ADDRESSING -->
+<div class="panel" id="p3">
+  <div class="label">4×4 quadratic probe — EM address space, left/right pipe shifts</div>
+  <div class="row">
+    <span class="tag">Block size</span>
+    <input type="range" min="2" max="8" value="4" id="bs" oninput="updateQ()">
+    <span class="val" id="bs-v">4</span>
+    <span class="tag">Probe depth</span>
+    <input type="range" min="1" max="4" value="2" id="pd" oninput="updateQ()">
+    <span class="val" id="pd-v">2</span>
+  </div>
+  <div class="btns">
+    <button class="btn" onclick="probeLeft()">|&lt;&lt; left shift</button>
+    <button class="btn" onclick="probeRight()">&gt;&gt;| right shift</button>
+    <button class="btn" onclick="resetQ()">reset</button>
+  </div>
+  <div id="qgrid" style="margin-bottom:1rem;overflow-x:auto"></div>
+  <div class="grid2" id="qmetrics"></div>
+  <div style="font-size:12px;color:var(--color-text-secondary);margin-top:6px" id="q-log"></div>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let hChart, wChart;
+let qState = {offset:0, shift:0};
+
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',j===i));
+  document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('active',j===i));
+  if(i===1 && !wChart) initWChart();
+  if(i===1) updateW();
+  if(i===0 && !hChart) initHChart();
+  if(i===0) updateH();
+  if(i===2) updateP();
+  if(i===3) updateQ();
+}
+
+/* ---- HARMONIC ---- */
+function initHChart() {
+  const ctx = document.getElementById('hchart').getContext('2d');
+  hChart = new Chart(ctx, {
+    type:'bar',
+    data:{labels:[],datasets:[{label:'σ-memory per slice',data:[],backgroundColor:'rgba(55,138,221,0.55)',borderColor:'#185FA5',borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{color:'#888'}}},x:{ticks:{color:'#888'}}}
+  });
+}
+
+function updateH() {
+  const fps = +document.getElementById('fps').value;
+  const depth = +document.getElementById('depth').value;
+  document.getElementById('fps-v').textContent = fps;
+  document.getElementById('depth-v').textContent = depth;
+
+  const labels=[], vals=[], cells=[];
+  let total=0;
+  for(let i=1;i<=depth;i++){
+    const denom=Math.pow(2,i);
+    const frac=fps/denom;
+    labels.push('1/'+denom);
+    vals.push(+frac.toFixed(2));
+    total+=frac;
+    cells.push({label:'1/'+denom, val:frac.toFixed(2)+' fps', gcd: gcd(fps,denom)});
+  }
+
+  const grid = document.getElementById('hgrid');
+  grid.innerHTML = cells.map(c=>`<div class="cell"><div class="addr">${c.label}</div><b>${c.val}</b><div class="addr">GCD ${c.gcd}</div></div>`).join('');
+
+  if(hChart){
+    hChart.data.labels=labels;
+    hChart.data.datasets[0].data=vals;
+    hChart.update('none');
+  }
+
+  const lcm_ = lcm(fps, depth);
+  document.getElementById('hmetrics').innerHTML=`
+    <div class="metric"><div class="label">Total σ accumulated</div><span>${total.toFixed(2)} fps</span></div>
+    <div class="metric"><div class="label">GCD(fps, depth)</div><span>${gcd(fps,depth)}</span></div>`;
+}
+
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){let t=b;b=a%b;a=t;}return a;}
+function lcm(a,b){return Math.abs(a*b)/gcd(a,b);}
+
+/* ---- WAVEFORM BIJECTION ---- */
+function initWChart(){
+  const ctx=document.getElementById('wchart').getContext('2d');
+  wChart=new Chart(ctx,{
+    type:'line',
+    data:{labels:[],datasets:[
+      {label:'Digital D (square)',data:[],borderColor:'#378ADD',borderWidth:1.5,tension:0,pointRadius:0,stepped:true},
+      {label:'Magnetic S (sine)',data:[],borderColor:'#D85A30',borderWidth:1.5,tension:0.4,pointRadius:0},
+      {label:'EM Ω (composite)',data:[],borderColor:'#1D9E75',borderWidth:1.5,tension:0.3,pointRadius:0,borderDash:[4,2]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{display:false},y:{min:-2.2,max:2.2,ticks:{color:'#888'},grid:{color:'rgba(128,128,128,0.15)'}}}}
+  });
+}
+
+function updateW(){
+  const freq=+document.getElementById('freq').value;
+  const phase=+document.getElementById('phase').value;
+  const evol=+document.getElementById('evol').value;
+  document.getElementById('freq-v').textContent=freq.toFixed(1);
+  document.getElementById('phase-v').textContent=phase.toFixed(2);
+  document.getElementById('evol-v').textContent=evol.toFixed(2);
+
+  const N=200, labels=[], dD=[], dS=[], dEM=[];
+  for(let i=0;i<N;i++){
+    const t=i/N*4*Math.PI;
+    labels.push(i);
+    const sq=Math.sin(freq*t+phase)>=0?1:-1;
+    const sn=Math.sin(freq*t+phase)*evol;
+    const em=(sq+sn*0.7)/1.5;
+    dD.push(sq);dS.push(+sn.toFixed(3));dEM.push(+em.toFixed(3));
+  }
+
+  if(wChart){
+    wChart.data.labels=labels;
+    wChart.data.datasets[0].data=dD;
+    wChart.data.datasets[1].data=dS;
+    wChart.data.datasets[2].data=dEM;
+    wChart.update('none');
+  }
+
+  // Bijection check: sine and square cover same zero crossings → isomorphic
+  const crossings_sq = dD.filter((v,i)=>i>0&&dD[i-1]!==v).length;
+  const crossings_sn = dS.filter((v,i)=>i>0&&Math.sign(dS[i-1])!==Math.sign(v)).length;
+  const bij = Math.abs(crossings_sq-crossings_sn)<=2;
+
+  document.getElementById('wmetrics').innerHTML=`
+    <div class="metric"><div class="label">Zero crossings D</div><span>${crossings_sq}</span></div>
+    <div class="metric"><div class="label">Zero crossings S</div><span>${crossings_sn}</span></div>`;
+  document.getElementById('bij-status').innerHTML=bij
+    ?'<span style="color:#0F6E56">&#10003; Bijection holds — D and S are isomorphic via Ω</span>'
+    :'<span style="color:#993C1D">&#215; Bijection broken — phase mismatch exceeds tolerance</span>';
+}
+
+/* ---- POLE MATRIX ---- */
+function updateP(){
+  const rows=+document.getElementById('pr').value;
+  const cols=+document.getElementById('pc').value;
+  const ang=+document.getElementById('pang').value;
+  document.getElementById('pr-v').textContent=rows;
+  document.getElementById('pc-v').textContent=cols;
+  document.getElementById('pang-v').textContent=ang+'°';
+
+  const ang_r=ang*Math.PI/180;
+  let attract=0,repel=0,cells='';
+  for(let r=0;r<rows;r++){
+    let row='<div style="display:flex;gap:4px;margin-bottom:4px">';
+    for(let c=0;c<cols;c++){
+      // pole assignment by angle projection
+      const proj=(r*Math.cos(ang_r)+c*Math.sin(ang_r));
+      const pole=proj>=0?'N':'S';
+      const label=r===0&&c===0?'q₀':pole;
+      // neighbor interaction
+      const prevPole=c>0?(((r*Math.cos(ang_r)+(c-1)*Math.sin(ang_r))>=0?'N':'S')):'';
+      if(prevPole&&prevPole===pole) repel++; else if(prevPole) attract++;
+      row+=`<div class="cell" style="min-width:52px"><div class="addr">[${r},${c}]</div><span class="badge ${pole.toLowerCase()}">${label}</span></div>`;
+    }
+    cells+=row+'</div>';
+  }
+
+  document.getElementById('pgrid').innerHTML=cells;
+  document.getElementById('pmetrics').innerHTML=`
+    <div class="metric"><div class="label">Repulsions (N↑+N↑)</div><span>${repel}</span></div>
+    <div class="metric"><div class="label">Attractions (N↑+S↓)</div><span>${attract}</span></div>`;
+  document.getElementById('pole-legend').innerHTML=
+    '<span class="badge n">N = North</span><span class="badge s">S = South</span> &nbsp; angle θ='+ang+'° determines pole assignment via dot product projection';
+}
+
+/* ---- QUADRATIC PROBE ---- */
+let qActive=-1;
+function updateQ(){
+  const bs=+document.getElementById('bs').value;
+  const pd=+document.getElementById('pd').value;
+  document.getElementById('bs-v').textContent=bs;
+  document.getElementById('pd-v').textContent=pd;
+  const total=bs*bs;
+  let html='<div style="display:inline-grid;grid-template-columns:repeat('+bs+',60px);gap:4px">';
+  for(let i=0;i<total;i++){
+    const r=Math.floor(i/bs),c=i%bs;
+    const addr='0x'+((r*16+c)).toString(16).toUpperCase().padStart(2,'0');
+    const isActive=i===qActive;
+    const isProbed=qState.probed&&qState.probed.includes(i);
+    html+=`<div class="cell ${isActive?'active-cell':''} ${isProbed?'probed':''}" onclick="selectCell(${i})">
+      <div class="addr">${addr}</div>
+      <div class="addr">[${r},${c}]</div>
+    </div>`;
+  }
+  html+='</div>';
+  document.getElementById('qgrid').innerHTML=html;
+
+  const growth=Array.from({length:pd},(_, i)=>Math.pow(bs,i+1));
+  document.getElementById('qmetrics').innerHTML=`
+    <div class="metric"><div class="label">Address space</div><span>${total} cells</span></div>
+    <div class="metric"><div class="label">Quad growth (depth ${pd})</div><span>${growth.join(' → ')}</span></div>`;
+}
+
+function selectCell(i){
+  qActive=i;
+  const bs=+document.getElementById('bs').value;
+  const r=Math.floor(i/bs),c=i%bs;
+  const addr='0x'+((r*16+c)).toString(16).toUpperCase().padStart(2,'0');
+  document.getElementById('q-log').textContent='Selected ['+r+','+c+'] = '+addr+' — use shift operators to probe neighbours';
+  updateQ();
+}
+
+function probeLeft(){
+  if(qActive<0)return;
+  const bs=+document.getElementById('bs').value;
+  const r=Math.floor(qActive/bs),c=qActive%bs;
+  const newC=Math.max(0,c-1);
+  const probed=[];
+  for(let i=newC;i<=c;i++) probed.push(r*bs+i);
+  qState.probed=probed;
+  document.getElementById('q-log').textContent='|<< left shift: row '+r+', cols '+newC+'..'+c+' accumulated (pipe << operator)';
+  updateQ();
+}
+
+function probeRight(){
+  if(qActive<0)return;
+  const bs=+document.getElementById('bs').value;
+  const pd=+document.getElementById('pd').value;
+  const r=Math.floor(qActive/bs),c=qActive%bs;
+  const newC=Math.min(bs-1,c+pd);
+  const probed=[];
+  for(let i=c;i<=newC;i++) probed.push(r*bs+i);
+  qState.probed=probed;
+  document.getElementById('q-log').textContent='>>| right shift: row '+r+', cols '+c+'..'+newC+' accumulated (pipe >> operator)';
+  updateQ();
+}
+
+function resetQ(){
+  qActive=-1;
+  qState.probed=[];
+  document.getElementById('q-log').textContent='';
+  updateQ();
+}
+
+// Init
+setTimeout(()=>{initHChart();updateH();},100);
+</script>
